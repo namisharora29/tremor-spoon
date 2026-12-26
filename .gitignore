@@ -1,0 +1,6 @@
+.venv/
+.DS_Store
+__pycache__/
+*.pyc
+# simulated test data - regenerate with analysis/make_demo_data.py; NEVER submit as results
+analysis/demo_data_SIMULATED/

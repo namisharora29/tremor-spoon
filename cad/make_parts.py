@@ -23,9 +23,12 @@ SV_BELOW_TAB = 15.9            # body length below the mounting tabs
 SV_TAB_PITCH = 27.5            # tab screw-hole spacing
 SV_TAB_TO_HORN = 16.0          # tab plane -> top face of horn
 SV_SHAFT_OFF = 5.5             # shaft offset from body centre along the long side
-HORN_L, HORN_W = 34.5, 7.5     # slot for the double-arm horn (measure yours)
+HORN_L, HORN_W = 37.0, 9.5     # groove for the double-arm horn (~1.25 mm buffer each side)
+SV_CLR_L, SV_CLR_T = 0.6, 1.0  # servo window buffer per side (along long side / thin side)
+TAB_SLOT_IN, TAB_SLOT_OUT = 0.5, 1.5   # tab holes are slots: hole pitch 26.5-30.5 mm fits
 # Boards
-IMU_L, IMU_W = 26.0, 20.0      # MPU-6050 POCKET (generous: GY-521 is ~21 x 16)
+IMU_BOARD = (26.0, 15.0)       # user-measured MPU-6050 board (L x W)
+IMU_L, IMU_W = IMU_BOARD[0] + 2.0, IMU_BOARD[1] + 2.0   # pocket: 1 mm buffer each side
 XIAO_L, XIAO_W = 21.2, 18.0    # XIAO ESP32-S3 pocket
 # Handle
 HW, HH, HR = 34.0, 30.0, 11.0  # outer width, height, corner radius (nearly oval)
@@ -100,24 +103,37 @@ def lid_U():
     bot = lambda a, b: abs(a[1] - SPLIT) < 1e-6 and abs(b[1] - SPLIT) < 1e-6 and a[0] < b[0]
     return insert_after_edge(p, bot, [(-YI, SPLIT), (-YI, ZI_TOP), (YI, ZI_TOP), (YI, SPLIT)])
 
+def servo_window(cu, cv, along_u=True):
+    """Window for the servo body (with buffer) + two slotted tab holes. along_u: long side along u."""
+    hl, ht = SV_W / 2 + SV_CLR_L, SV_T / 2 + SV_CLR_T
+    holes = []
+    for sgn in (-1, 1):
+        a = sgn * (SV_TAB_PITCH / 2 - TAB_SLOT_IN)
+        b = sgn * (SV_TAB_PITCH / 2 + TAB_SLOT_OUT)
+        lo, hi = min(a, b) - 0.85, max(a, b) + 0.85
+        if along_u:
+            holes.append(rounded_rect(cu + lo, cu + hi, cv - 0.85, cv + 0.85, 0.84, 6))
+        else:
+            holes.append(rounded_rect(cu - 0.85, cu + 0.85, cv + lo, cv + hi, 0.84, 6))
+    win = rect(cu - hl, cu + hl, cv - ht, cv + ht) if along_u else rect(cu - ht, cu + ht, cv - hl, cv + hl)
+    return [win] + holes
+
 # ---------------------------------------------------------------- handle
 def build_handle_base():
     P = Part()
     for i, pc in enumerate(convex_pieces(True)):
         P.add(f'shell{i}', extrude(pc, [], FRONT_T - 0.01, L - REAR_T + 0.01, 'yz'))
     below = clip_half(section(), 1, SPLIT, True)
-    win = rect(-(SV_W / 2 + CLR), SV_W / 2 + CLR, SERVO_Z - SV_T / 2 - CLR, SERVO_Z + SV_T / 2 + CLR)
-    tabs = [circle(s * SV_TAB_PITCH / 2, SERVO_Z, 0.85, 12) for s in (-1, 1)]
-    wire_in = circle(-8.0, 5.2, 2.2, 16)
-    P.add('front', extrude(below, [win, wire_in] + tabs, 0, FRONT_T, 'yz'))
+    wire_in = circle(-8.0, 4.2, 1.6, 16)
+    P.add('front', extrude(below, servo_window(0, SERVO_Z) + [wire_in], 0, FRONT_T, 'yz'))
     usb_zc = FLOOR + 1.5 + 1.2 + 1.6
     usb = rect(-6.25, 6.25, usb_zc - 3.75, usb_zc + 3.75)
     pwr = circle(11.0, 8.0, 2.5, 16)
     P.add('rear', extrude(below, [usb, pwr], L - REAR_T, L, 'yz'))
     # roll-servo saddle (supports the body, stops twisting)
-    P.add('saddle', box(FRONT_T + 1.5, FRONT_T + 13.0, -9, 9, FLOOR - 0.5, SERVO_Z - SV_T / 2 - 0.2))
+    P.add('saddle', box(FRONT_T + 1.5, FRONT_T + 13.0, -9, 9, FLOOR - 0.5, SERVO_Z - SV_T / 2 - SV_CLR_T))
     # handle IMU pocket: low rim
-    xc, rim, rz = 38.0, 1.2, FLOOR + 1.5
+    xc, rim, rz = 37.5, 1.2, FLOOR + 1.5
     hx, hy = IMU_L / 2, IMU_W / 2
     P.add('imu_f', box(xc - hx - rim, xc - hx, -hy - rim, hy + rim, FLOOR - 0.5, rz))
     P.add('imu_b', box(xc + hx, xc + hx + rim, -hy - rim, hy + rim, FLOOR - 0.5, rz))
@@ -173,7 +189,7 @@ def flip_for_print(T):
 
 # ---------------------------------------------------------------- gimbal bracket
 # Bracket frame: origin on roll axis at the horn face; +X forward (away from handle), Z up.
-BR_Z = 8.5
+BR_Z = 9.5
 BR_SIDE_Y0 = SV_BELOW_TAB / 2 - 3.0          # side plate so the pitch servo body is centred on the roll axis
 BR_SIDE_Y1 = BR_SIDE_Y0 + 3.0                # tab plane (y)
 BR_XC2 = 4.0 + 17.0                          # pitch servo body centre (x)
@@ -186,10 +202,8 @@ def build_bracket():
     plate = rect(-19, 19, -BR_Z, BR_Z)
     P.add('back_slot', extrude(plate, [hs], 0, 1.6, 'yz'))
     P.add('back', extrude(plate, [circle(0, 0, 2.6, 16)], 1.59, 4.0, 'yz'))
-    win = rect(BR_XC2 - SV_W / 2 - CLR, BR_XC2 + SV_W / 2 + CLR, -SV_T / 2 - CLR, SV_T / 2 + CLR)
-    tabs = [circle(BR_XC2 + s * SV_TAB_PITCH / 2, 0, 0.8, 12) for s in (-1, 1)]
-    P.add('side', extrude(rect(3.9, BR_XC2 + 17.0, -BR_Z, BR_Z), [win] + tabs, BR_SIDE_Y0, BR_SIDE_Y1, 'xz'))
-    P.add('gusset', box(3.9, BR_XC2 + 17.0, -9.0, BR_SIDE_Y0 + 0.1, -BR_Z, -SV_T / 2 - 0.3))
+    P.add('side', extrude(rect(3.9, BR_XC2 + 18.5, -BR_Z, BR_Z), servo_window(BR_XC2, 0), BR_SIDE_Y0, BR_SIDE_Y1, 'xz'))
+    P.add('gusset', box(3.9, BR_XC2 + 18.5, -9.0, BR_SIDE_Y0 + 0.1, -BR_Z, -SV_T / 2 - SV_CLR_T))
     P.add('rib', box(3.9, 12.0, -9.0, BR_SIDE_Y0 + 0.1, -BR_Z, BR_Z * 0.2))
     return P
 
@@ -212,9 +226,13 @@ def build_clamp():
     P.add('jaw_top', extrude(rect(hx0, hx1, SPOON_Y - 7.5, SPOON_Y + 7.5),
                              [circle(30.0, SPOON_Y, 1.25, 16), circle(43.0, SPOON_Y, 1.25, 16)], st - 0.01, 6.0))
     # bowl-IMU platform underneath (IMU glued under it, chip facing DOWN is fine - firmware auto-detects sign)
-    P.add('imu_plate', box(hx0, hx1, SPOON_Y - 11.5, SPOON_Y + 11.5, -7.5, -5.99))
+    px1 = max(hx1, hx0 + IMU_L + 2.4)
+    hw = IMU_W / 2
+    P.add('imu_plate', box(hx0, px1, SPOON_Y - hw - 1.2, SPOON_Y + hw + 1.2, -7.5, -5.99))
     for s in (-1, 1):
-        P.add(f'imu_rim{s}', box(hx0, hx1, SPOON_Y + s * 11.5 - (1.0 if s > 0 else 0), SPOON_Y + s * 11.5 + (0 if s > 0 else 1.0), -9.0, -7.49))
+        y0, y1 = (SPOON_Y + hw, SPOON_Y + hw + 1.2) if s > 0 else (SPOON_Y - hw - 1.2, SPOON_Y - hw)
+        P.add(f'imu_rim{s}', box(hx0, px1, y0, y1, -9.0, -7.49))
+    P.add('imu_stop', box(px1 - 1.2, px1, SPOON_Y - hw - 1.2, SPOON_Y + hw + 1.2, -9.0, -7.49))
     return P
 
 # ---------------------------------------------------------------- test rig
@@ -297,10 +315,11 @@ def assembly():
              comp_box(-SV_TAB_TO_HORN + 9, 0, SV_SHAFT_OFF - 6, SV_SHAFT_OFF + 6, SERVO_Z - SV_T / 2, SERVO_Z + SV_T / 2)
     s2 = comp_box(BR_XC2 - SV_W / 2, BR_XC2 + SV_W / 2, BR_SIDE_Y1 - SV_BELOW_TAB, BR_SIDE_Y1 + 7, -SV_T / 2, SV_T / 2)
     servo2 = to_handle_from_bracket(s2)
-    imu_h = comp_box(38 - 10.5, 38 + 10.5, -8, 8, FLOOR + 1.5, FLOOR + 3.0)
+    bl, bw = IMU_BOARD
+    imu_h = comp_box(37.5 - bl / 2, 37.5 + bl / 2, -bw / 2, bw / 2, FLOOR + 1.5, FLOOR + 3.0)
     xiao = comp_box(L - REAR_T - 21, L - REAR_T, -8.9, 8.9, FLOOR + 1.5, FLOOR + 5.5)
     cap = comp_box(66, 82, -5, 5, FLOOR, FLOOR + 10)
-    imu_b = to_handle_from_bracket(to_bracket_from_clamp(comp_box(25, 46, SPOON_Y - 8, SPOON_Y + 8, -10.6, -9.0)))
+    imu_b = to_handle_from_bracket(to_bracket_from_clamp(comp_box(24.2, 24.2 + bl, SPOON_Y - bw / 2, SPOON_Y + bw / 2, -10.6, -9.0)))
     spoon = to_handle_from_bracket(to_bracket_from_clamp(
         comp_box(24, 95, SPOON_Y - 6, SPOON_Y + 6, -1.5, 1.5) +
         extrude(rounded_rect(95, 140, SPOON_Y - 16, SPOON_Y + 16, 15, 8), [], -1.5, 1.5)))
@@ -387,14 +406,12 @@ def build_fit_test():
     A servo window + tab holes | B horn recess | C MPU-6050 pocket | D spoon-shank slot."""
     P = Part()
     # A: servo window plate (same window/holes as handle front wall and bracket side plate)
-    win = rect(-(SV_W / 2 + CLR), SV_W / 2 + CLR, -(SV_T / 2 + CLR), SV_T / 2 + CLR)
-    holes = [circle(s * SV_TAB_PITCH / 2, 0, 0.85, 12) for s in (-1, 1)]
-    P.add('A_window', extrude(rect(-21, 21, -11, 11), [win] + holes, 0, 3.0))
+    P.add('A_window', extrude(rect(-22, 22, -11, 11), servo_window(0, 0), 0, 3.0))
     # B: horn recess (1.6 deep) + centre screw hole, like bracket/clamp
     hs = rect(-HORN_L / 2, HORN_L / 2, -HORN_W / 2, HORN_W / 2)
     yB = 30
-    P.add('B_slot', extrude(rect(-21, 21, yB - 8, yB + 8), [move_poly(hs, 0, yB)], 2.4, 4.0))
-    P.add('B_floor', extrude(rect(-21, 21, yB - 8, yB + 8), [circle(0, yB, 2.6, 16)], 0, 2.41))
+    P.add('B_slot', extrude(rect(-22, 22, yB - 8, yB + 8), [move_poly(hs, 0, yB)], 2.4, 4.0))
+    P.add('B_floor', extrude(rect(-22, 22, yB - 8, yB + 8), [circle(0, yB, 2.6, 16)], 0, 2.41))
     # C: MPU-6050 pocket (same rim as the handle)
     yC = 66
     hx, hy, rim = IMU_L / 2, IMU_W / 2, 1.2
@@ -427,16 +444,14 @@ def build_servo_holder():
     Electronics stay on a breadboard; wires leave through the rear hole. Screw/clamp the flange to a table."""
     P = Part()
     zc = 12.0                                   # servo centre height
-    iw = SV_W + 2 * CLR + 2.0                   # inner width
+    iw = SV_W + 2 * SV_CLR_L + 2.0              # inner width
     wy = iw / 2 + 2.5
-    win = rect(-(SV_W / 2 + CLR), SV_W / 2 + CLR, zc - SV_T / 2 - CLR, zc + SV_T / 2 + CLR)
-    tabs = [circle(s * SV_TAB_PITCH / 2, zc, 0.85, 12) for s in (-1, 1)]
-    P.add('front', extrude(rect(-19, 19, 0, 22), [win] + tabs, 0, 4.0, 'yz'))
+    P.add('front', extrude(rect(-20, 20, 0, 22), servo_window(0, zc), 0, 4.0, 'yz'))
     ln = 4.0 + SV_BELOW_TAB + 8.0
     P.add('floor', box(3.99, ln, -wy, wy, 0, 3.0))
     P.add('wallL', box(3.99, ln, -wy, -iw / 2, 0, 16.0))
     P.add('wallR', box(3.99, ln, iw / 2, wy, 0, 16.0))
-    P.add('saddle', box(5.5, 4.0 + SV_BELOW_TAB - 1.5, -9, 9, 2.5, zc - SV_T / 2 - 0.2))
+    P.add('saddle', box(5.5, 4.0 + SV_BELOW_TAB - 1.5, -9, 9, 2.5, zc - SV_T / 2 - SV_CLR_T))
     P.add('rear', extrude(rect(-wy, wy, 0, 16.0), [circle(0, 9.0, 3.0, 16)], ln - 0.01, ln + 3.0, 'yz'))
     # mounting flange with 2 screw holes (wood screws or a C-clamp)
     P.add('flange', extrude(rect(3.99, ln + 3.0, -wy - 14, wy + 14),

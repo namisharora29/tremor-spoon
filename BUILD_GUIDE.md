@@ -58,9 +58,11 @@ Weight of the printed handle ≈ 35–45 g + electronics ≈ 30 g.
 Layout inside the handle (front → back): **roll servo** → **handle IMU** → **capacitor + wire joints** →
 **XIAO** (its USB-C port pokes out the back). See `out_v2/assembly_inside.png`.
 
-> The MPU-6050 pocket is now 26 × 20 mm with no screw posts beside it (the old one was too short and the
-> posts got in the way). **Measure your board with a ruler/calipers first.** If it's bigger, change `IMU_L`,
-> `IMU_W` at the top of `cad/make_parts.py` and run `python3 cad/make_parts.py`.
+> **Buffers (v2.1):** MPU-6050 pockets are 28 × 17 mm for the measured 26 × 15 mm board (1 mm spare each side),
+> with no screw posts beside them. SG90 windows have 1.2 mm (long side) / 2 mm (thin side) of extra room, tab
+> holes are slots (hole spacing 26.5–30.5 mm fits), horn grooves are 37 × 9.5 mm. The tab screws clamp the servo,
+> so a loose window doesn't make it wobble. To change a size, edit the PARAMETERS at the top of
+> `cad/make_parts.py` (e.g. `IMU_BOARD`) and run `python3 cad/make_parts.py`.
 
 ---
 

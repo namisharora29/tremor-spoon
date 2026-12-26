@@ -379,3 +379,73 @@ if __name__ == '__main__':
     render(sheet, os.path.join(OUT, 'small_parts.png'), eye=(-0.5, -1.0, 0.9), size=(1400, 600),
            colors=[(230, 150, 60), (240, 190, 70), (200, 40, 160), (40, 150, 60), (230, 150, 60), (120, 120, 120)])
     print('previews done')
+
+
+# ---------------------------------------------------------------- fit-test coupon (print this FIRST)
+def build_fit_test():
+    """Flat ~20-minute print using the SAME numbers as the real parts:
+    A servo window + tab holes | B horn recess | C MPU-6050 pocket | D spoon-shank slot."""
+    P = Part()
+    # A: servo window plate (same window/holes as handle front wall and bracket side plate)
+    win = rect(-(SV_W / 2 + CLR), SV_W / 2 + CLR, -(SV_T / 2 + CLR), SV_T / 2 + CLR)
+    holes = [circle(s * SV_TAB_PITCH / 2, 0, 0.85, 12) for s in (-1, 1)]
+    P.add('A_window', extrude(rect(-21, 21, -11, 11), [win] + holes, 0, 3.0))
+    # B: horn recess (1.6 deep) + centre screw hole, like bracket/clamp
+    hs = rect(-HORN_L / 2, HORN_L / 2, -HORN_W / 2, HORN_W / 2)
+    yB = 30
+    P.add('B_slot', extrude(rect(-21, 21, yB - 8, yB + 8), [move_poly(hs, 0, yB)], 2.4, 4.0))
+    P.add('B_floor', extrude(rect(-21, 21, yB - 8, yB + 8), [circle(0, yB, 2.6, 16)], 0, 2.41))
+    # C: MPU-6050 pocket (same rim as the handle)
+    yC = 66
+    hx, hy, rim = IMU_L / 2, IMU_W / 2, 1.2
+    P.add('C_floor', box(-hx - rim, hx + rim, yC - hy - rim, yC + hy + rim, 0, 1.6))
+    P.add('C_f', box(-hx - rim, -hx, yC - hy - rim, yC + hy + rim, 1.59, 3.1))
+    P.add('C_b', box(hx, hx + rim, yC - hy - rim, yC + hy + rim, 1.59, 3.1))
+    P.add('C_l', box(-hx - rim, hx + rim, yC + hy, yC + hy + rim, 1.59, 3.1))
+    P.add('C_r', box(-hx - rim, hx + rim, yC - hy - rim, yC - hy, 1.59, 3.1))
+    # D: spoon-shank slot (same as the clamp), as a short tube lying flat
+    sw, st = SHANK_W / 2 + 0.2, SHANK_T / 2 + 0.15
+    yD = 92
+    zD = st + 2.5
+    P.add('D_slot', extrude(rect(-sw - 2.5, sw + 2.5, 0, 2 * zD), [rect(-sw, sw, zD - st, zD + st)], yD, yD + 12, 'xz'))
+    return P
+
+def move_poly(poly, dx, dy):
+    return [(x + dx, y + dy) for x, y in poly]
+
+if __name__ == '__main__':
+    T = build_fit_test().tris()
+    (x0, x1), (y0, y1), (z0, z1) = bbox(T)
+    write_stl(os.path.join(OUT, 'fit_test.stl'), move(T, 0, 0, -z0))
+    render([T], os.path.join(OUT, 'fit_test.png'), eye=(-0.4, -0.7, 1.0), size=(900, 700), colors=[(240, 190, 70)])
+    print(f"fit_test {x1-x0:.1f} x {y1-y0:.1f} x {z1-z0:.1f} mm")
+
+
+# ---------------------------------------------------------------- temporary servo holder (before the XIAO arrives)
+def build_servo_holder():
+    """Holds roll servo SG90 #1 firmly by its tabs (same window/holes as the handle front).
+    Electronics stay on a breadboard; wires leave through the rear hole. Screw/clamp the flange to a table."""
+    P = Part()
+    zc = 12.0                                   # servo centre height
+    iw = SV_W + 2 * CLR + 2.0                   # inner width
+    wy = iw / 2 + 2.5
+    win = rect(-(SV_W / 2 + CLR), SV_W / 2 + CLR, zc - SV_T / 2 - CLR, zc + SV_T / 2 + CLR)
+    tabs = [circle(s * SV_TAB_PITCH / 2, zc, 0.85, 12) for s in (-1, 1)]
+    P.add('front', extrude(rect(-19, 19, 0, 22), [win] + tabs, 0, 4.0, 'yz'))
+    ln = 4.0 + SV_BELOW_TAB + 8.0
+    P.add('floor', box(3.99, ln, -wy, wy, 0, 3.0))
+    P.add('wallL', box(3.99, ln, -wy, -iw / 2, 0, 16.0))
+    P.add('wallR', box(3.99, ln, iw / 2, wy, 0, 16.0))
+    P.add('saddle', box(5.5, 4.0 + SV_BELOW_TAB - 1.5, -9, 9, 2.5, zc - SV_T / 2 - 0.2))
+    P.add('rear', extrude(rect(-wy, wy, 0, 16.0), [circle(0, 9.0, 3.0, 16)], ln - 0.01, ln + 3.0, 'yz'))
+    # mounting flange with 2 screw holes (wood screws or a C-clamp)
+    P.add('flange', extrude(rect(3.99, ln + 3.0, -wy - 14, wy + 14),
+                            [circle((ln + 7) / 2, -wy - 7, 2.3, 16), circle((ln + 7) / 2, wy + 7, 2.3, 16)], 0, 3.0))
+    return P
+
+if __name__ == '__main__':
+    T = build_servo_holder().tris()
+    (x0, x1), (y0, y1), (z0, z1) = bbox(T)
+    write_stl(os.path.join(OUT, 'servo_holder_temp.stl'), move(T, 0, 0, -z0))
+    render([T], os.path.join(OUT, 'servo_holder_temp.png'), eye=(-1.0, -0.8, 0.8), size=(900, 700), colors=[(90, 150, 205)])
+    print(f"servo_holder_temp {x1-x0:.1f} x {y1-y0:.1f} x {z1-z0:.1f} mm")

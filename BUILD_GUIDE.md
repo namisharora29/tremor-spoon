@@ -139,6 +139,21 @@ Prices are typical US online prices (Amazon/AliExpress/Seeed) — **check curren
 
 ---
 
+## 4a. Print TODAY (before the new parts arrive) — with an ESP32 board, 2× SG90, 1× MPU-6050
+
+The electronics stay on a breadboard on the table; long (~30 cm) wires go to the servos and the MPU-6050.
+**No handle yet** — the handle is designed for the tiny XIAO; a normal ESP32 board won't fit inside it.
+
+| Order | File | Time (approx.) | Why |
+|---|---|---|---|
+| 1 | `fit_test.stl` | ~20 min | checks MY measurements against YOUR parts: **A** servo window + tab holes, **B** horn groove, **C** MPU-6050 tray, **D** spoon-handle slot. If anything is off, send the numbers and I'll regenerate. |
+| 2 | `servo_holder_temp.stl` | ~30 min | holds SG90 #1 firmly (tape is too wobbly for delay measurements); screw or C-clamp it to the table |
+| 3 | `gimbal_bracket.stl` | ~30 min | only if fit-test **A + B** pass |
+| 4 | `spoon_clamp.stl` | ~35 min | only if fit-test **B + D** pass |
+
+Today's set-up: `servo holder → SG90 #1 → bracket → SG90 #2 → clamp → spoon`, MPU-6050 glued **under the clamp**.
+Run `firmware/DelayTest` on SG90 #2 → Experiment 1 delay data **with the real spoon on it** (try empty vs. with rice).
+
 ## 4. 3D printing (Bambu A1, PLA, 0.20 mm Standard, 3 walls, 20% infill)
 
 | File | Qty | Orientation (already set) | Supports | Notes |
@@ -152,6 +167,8 @@ Prices are typical US online prices (Amazon/AliExpress/Seeed) — **check curren
 | `rig_cradle.stl` | 1 | floor down | off | long part — check it fits diagonally |
 | `rig_tower.stl` | **2** | foot down | off | |
 | `rig_motor_saddle.stl` | 1 | base down | off | |
+| `fit_test.stl` | 1 | flat | off | print FIRST (Section 4a) |
+| `servo_holder_temp.stl` | 1 | flange down | off | temporary, until the XIAO handle |
 
 **Print the handle base first and test-fit** the servo, both boards and the XIAO before printing anything
 else (Section 5, step 1). Tell me the measurement if something is tight; I'll regenerate.
